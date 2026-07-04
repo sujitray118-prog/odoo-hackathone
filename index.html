@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meridian — Every workday, perfectly aligned</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="loading"><div class="sun-loader"></div><div style="font-size:12px;color:var(--ink-soft);font-weight:700;">Warming up Meridian…</div></div>
+<!-- login screen -->
+<div id="login-screen" style="display:none;">
+<div class="login-card slab">
+<div class="brand-mark"><div class="brand-glyph"></div><span class="brand-word">MERIDIAN</span></div>
+<h1>Every workday,<br/>perfectly aligned.</h1>
+<div class="login-sub">Sign in to your workspace.</div>
+<div class="role-toggle">
+<button class="role-btn active" id="role-emp-btn" onclick="setRole('employee')">Employee</button>
+<button class="role-btn" id="role-admin-btn" onclick="setRole('admin')">Admin / HR</button>
+</div>
+<div class="field" id="employee-select-field">
+<label>Sign in as</label>
+<select id="employee-select"></select>
+</div>
+<div class="field">
+<label>Password</label>
+<input placeholder="••••••••" type="password" value="demo1234"/>
+</div>
+<button class="btn-primary" onclick="doLogin()">Sign in →</button>
+<div class="login-note">Prototype build — any password works. Your data is saved privately to this browser and persists between visits. Reset anytime from the sidebar.</div>
+</div>
+</div>
+<!-- APP SCREEN -->
+<div id="app-screen">
+<div class="shell">
+<div class="sidebar">
+<div class="brand-mark"><div class="brand-glyph"></div><span class="brand-word">MERIDIAN</span></div>
+<div class="tagline">Every workday, perfectly aligned.</div>
+<div id="nav-employee" style="display:none;">
+<div class="nav-group-label">Workspace</div>
+<button class="nav-item" data-sec="overview" onclick="goTo('overview')">☀️ Dashboard</button>
+<button class="nav-item" data-sec="profile" onclick="goTo('profile')">🪪 Profile</button>
+<button class="nav-item" data-sec="attendance" onclick="goTo('attendance')">📍 Attendance</button>
+<button class="nav-item" data-sec="leave" onclick="goTo('leave')">🌴 Leave</button>
+<button class="nav-item" data-sec="payroll" onclick="goTo('payroll')">💰 Payroll</button>
+<button class="nav-item" data-sec="recognition" onclick="goTo('recognition')">📌 The Wall</button>
+</div>
+<div id="nav-admin" style="display:none;">
+<div class="nav-group-label">HR Console</div>
+
+<button class="nav-item add-employee-btn"
+        onclick="openEmployeeModal()">
+    ➕ Add Employee
+</button>
+
+<button class="nav-item" data-sec="admin-overview" onclick="goTo('admin-overview')">🌤️ Overview</button>
+<button class="nav-item" data-sec="admin-employees" onclick="goTo('admin-employees')">👥 Employees</button>
+<button class="nav-item" data-sec="admin-attendance" onclick="goTo('admin-attendance')">📍 Attendance</button>
+<button class="nav-item" data-sec="admin-leave" onclick="goTo('admin-leave')">🌴 Leave Approvals</button>
+<button class="nav-item" data-sec="admin-payroll" onclick="goTo('admin-payroll')">💰 Payroll Control</button>
+<button class="nav-item" data-sec="admin-audit" onclick="goTo('admin-audit')">🗂️ Audit Trail</button>
+</div>
+<div class="sidebar-footer">
+<div class="theme-toggle"><span>Dark mode</span><button class="switch" onclick="toggleTheme()"></button></div>
+<div class="user-chip">
+<div class="avatar" id="chip-avatar">–</div>
+<div><div class="name" id="chip-name">–</div><div class="role" id="chip-role">–</div></div>
+</div>
+<button class="logout-btn" onclick="logout()">Sign out</button>
+<button class="logout-btn" onclick="if(confirm('Reset all demo data?')) resetData()" style="margin-top:6px;">↺ Reset demo data</button>
+</div>
+</div>
+<div class="main" id="main-content"></div>
+</div>
+</div>
+<button id="chatbot-fab" onclick="toggleChat()">💬</button>
+<div id="chatbot-panel">
+<div class="chat-head">Hey, I'm Sol — your HR assistant</div>
+<div class="chat-body" id="chat-body"></div>
+<div class="chat-suggest" id="chat-suggest"></div>
+<div class="chat-input-row">
+<input id="chat-input" onkeydown="if(event.key==='Enter')sendChat()" placeholder="Ask about leave, attendance…" type="text"/>
+<button onclick="sendChat()">Send</button>
+</div>
+</div>
+<div class="modal-overlay" id="modal-overlay"><div class="modal" id="modal-body"></div></div>
+<div class="toast" id="toast"></div>
+<div class="modal-overlay" id="employeeModal">
+
+    <div class="modal slab">
+
+        <button class="modal-close"
+                onclick="closeEmployeeModal()">✕</button>
+
+        <h3>Add New Employee</h3>
+
+        <div class="field">
+            <label>Employee Name</label>
+            <input type="text" id="empName">
+        </div>
+
+        <div class="field">
+            <label>Email</label>
+            <input type="email" id="empEmail">
+        </div>
+
+        <div class="field">
+            <label>Department</label>
+            <input type="text" id="empDepartment">
+        </div>
+
+        <div class="field">
+            <label>Designation</label>
+            <input type="text" id="empDesignation">
+        </div>
+
+        <div class="field">
+            <label>Joining Date</label>
+            <input type="date" id="empJoining">
+        </div>
+
+        <div class="field">
+            <label>Phone</label>
+            <input type="text" id="empPhone">
+        </div>
+
+        <div class="field">
+            <label>Address</label>
+            <textarea id="empAddress"></textarea>
+        </div>
+
+        <button class="btn btn-mint"
+                onclick="saveEmployee()">
+            Save Employee
+        </button>
+
+    </div>
+
+</div>
+<script>
+/* ============================================================
+   MERIDIAN — working front-end prototype, v2 visual identity
+   ============================================================ */
+
+const STORAGE_KEY = 'meridian-hrms-data-v2';
+let DATA = null;
+let session = null;
+let chatHistory = [];
+let leaveDraft = { type:'Paid', start:null, end:null, remarks:'' };
+let calMonthOffset = 0;
+let loginRole = 'employee';
+
+function todayStr(offsetDays=0){ const d=new Date(); d.setDate(d.getDate()+offsetDays); return d.toISOString().slice(0,10); }
+function fmtDate(str){ const d=new Date(str+'T00:00:00'); return d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); }
+function fmtMoney(n){ return '$' + Number(n).toLocaleString(undefined,{maximumFractionDigits:0}); }
+function uid(prefix){ return prefix + '_' + Math.random().toString(36).slice(2,9); }
+
+function seedData(){
+  const employees = [
+    { id:'E100', name:'Ava Whitfield', email:'ava.whitfield@meridian.io', phone:'+1 555-0142', address:'204 Birchwood Ln, Austin TX', jobTitle:'Product Designer', dept:'Design', color:'#3B5BFF',
+      salary:{ basic:5200, hra:1400, allowances:600, deductions:410 } },
+    { id:'E101', name:'Marcus Chen', email:'marcus.chen@meridian.io', phone:'+1 555-0198', address:'88 Fulton St, Brooklyn NY', jobTitle:'Backend Engineer', dept:'Engineering', color:'#2FBF8F',
+      salary:{ basic:6800, hra:1700, allowances:500, deductions:610 } },
+    { id:'E102', name:'Priya Nair', email:'priya.nair@meridian.io', phone:'+1 555-0176', address:'12 Elm Court, Seattle WA', jobTitle:'HR Generalist', dept:'People Ops', color:'#8C6FEA',
+      salary:{ basic:5000, hra:1300, allowances:400, deductions:380 } },
+    { id:'E103', name:'Diego Alvarez', email:'diego.alvarez@meridian.io', phone:'+1 555-0133', address:'55 Ocean Ave, Miami FL', jobTitle:'Sales Executive', dept:'Revenue', color:'#FF6B5B',
+      salary:{ basic:4700, hra:1200, allowances:900, deductions:350 } },
+  ];
+  const admin = { id:'A001', name:'Sofia Reyes', email:'sofia.reyes@meridian.io', jobTitle:'HR Director', color:'#1B1B2F' };
+
+  const attendance = {};
+  employees.forEach(e=>{
+    attendance[e.id] = {};
+    for(let i=13;i>=1;i--){
+      const day = new Date(); day.setDate(day.getDate()-i);
+      const dow = day.getDay();
+      if(dow===0 || dow===6) continue;
+      const roll = Math.random();
+      let status = 'Present';
+      if(roll<0.06) status='Absent'; else if(roll<0.14) status='Half-day';
+      attendance[e.id][todayStr(-i)] = status;
+    }
+  });
+
+  const leaveRequests = [
+    { id: uid('lv'), employeeId:'E100', type:'Sick', start: todayStr(2), end: todayStr(3), remarks:'Flu recovery', status:'Pending', comment:'' },
+    { id: uid('lv'), employeeId:'E101', type:'Paid', start: todayStr(-20), end: todayStr(-18), remarks:'Family trip', status:'Approved', comment:'Enjoy!' },
+    { id: uid('lv'), employeeId:'E103', type:'Unpaid', start: todayStr(6), end: todayStr(6), remarks:'Personal errand', status:'Pending', comment:'' },
+  ];
+
+  const recognitions = [
+    { id: uid('kd'), from:'Priya Nair', to:'Marcus Chen', message:'Shipped the migration a week early — huge relief for the team.', date: todayStr(-2) },
+    { id: uid('kd'), from:'Diego Alvarez', to:'Ava Whitfield', message:'That client deck redesign closed the deal. Beautiful work.', date: todayStr(-5) },
+  ];
+
+  const auditLog = [
+    { id: uid('al'), actor:'Sofia Reyes', action:'Approved leave for Marcus Chen (Paid, 3 days)', ts: Date.now()-1000*60*60*24*19 },
+    { id: uid('al'), actor:'System', action:'Seeded demo workspace', ts: Date.now()-1000*60*60*24*20 },
+  ];
+
+  return { employees, admin, attendance, leaveRequests, recognitions, auditLog, leaveBalances: {
+    E100:{Paid:12, Sick:8}, E101:{Paid:12, Sick:8}, E102:{Paid:12, Sick:8}, E103:{Paid:12, Sick:8}
+  }};
+}
+
+async function loadData() {
+
+    const saved = localStorage.getItem(STORAGE_KEY);
+
+    if (saved) {
+        DATA = JSON.parse(saved);
+    } else {
+        DATA = seedData();
+        saveData();
+    }
+
+}
+function saveData() {
+
+    localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(DATA)
+    );
+
+}
+async function resetData(){ DATA = seedData(); await saveData(); showToast('Demo data reset ✨'); render(); }
+
+function showToast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2400); }
+
+function getEmployee(id){ return DATA.employees.find(e=>e.id===id); }
+function initials(name){ return name.split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase(); }
+
+/* ---------------- confetti (positive-vibe micro reward) ---------------- */
+function confettiBurst(x,y){
+  const colors = ['#FFC93C','#FF6B5B','#3B5BFF','#8C6FEA','#2FBF8F'];
+  for(let i=0;i<16;i++){
+    const p = document.createElement('div');
+    p.className='confetti-piece';
+    p.style.left = x+'px'; p.style.top = y+'px';
+    p.style.background = colors[i%colors.length];
+    const angle = Math.random()*Math.PI*2;
+    const dist = 60+Math.random()*70;
+    const dx = Math.cos(angle)*dist, dy = Math.sin(angle)*dist - 40;
+    p.style.transition = 'transform .7s cubic-bezier(.2,.8,.3,1), opacity .7s ease';
+    document.body.appendChild(p);
+    requestAnimationFrame(()=>{
+      p.style.transform = `translate(${dx}px, ${dy}px) rotate(${Math.random()*360}deg)`;
+      p.style.opacity = '0';
+    });
+    setTimeout(()=>p.remove(), 750);
+  }
+}
+
+/* ---------------- LOGIN ---------------- */
+function populateEmployeeSelect(){
+  const sel = document.getElementById('employee-select');
+  sel.innerHTML = DATA.employees.map(e=>`<option value="${e.id}">${e.name} — ${e.jobTitle}</option>`).join('');
+}
+function setRole(role){
+  document.getElementById('role-emp-btn').classList.toggle('active', role==='employee');
+  document.getElementById('role-admin-btn').classList.toggle('active', role==='admin');
+  document.getElementById('employee-select-field').style.display = role==='employee' ? 'block' : 'none';
+  loginRole = role;
+}
+function doLogin(){
+  if(loginRole === 'employee'){
+    const id = document.getElementById('employee-select').value;
+    session = { role:'employee', employeeId:id };
+  } else {
+    session = { role:'admin', employeeId: DATA.admin.id };
+  }
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('app-screen').style.display='block';
+  document.getElementById('nav-employee').style.display = session.role==='employee' ? 'block' : 'none';
+  document.getElementById('nav-admin').style.display = session.role==='admin' ? 'block' : 'none';
+  const person = session.role==='employee' ? getEmployee(session.employeeId) : DATA.admin;
+  document.getElementById('chip-avatar').style.background = person.color;
+  document.getElementById('chip-avatar').textContent = initials(person.name);
+  document.getElementById('chip-name').textContent = person.name;
+  document.getElementById('chip-role').textContent = session.role==='employee' ? person.jobTitle : 'HR Administrator';
+  seedChat();
+  goTo(session.role==='employee' ? 'overview' : 'admin-overview');
+}
+function logout(){ session=null; document.getElementById('app-screen').style.display='none'; document.getElementById('login-screen').style.display='flex'; }
+
+/* ---------------- NAV ---------------- */
+function goTo(section){
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.sec===section));
+  document.getElementById('main-content').innerHTML = renderSection(section);
+  window._currentSection = section;
+}
+function render(){ if(session) goTo(window._currentSection || (session.role==='employee'?'overview':'admin-overview')); }
+
+function renderSection(section){
+  switch(section){
+    case 'overview': return sectionEmployeeOverview();
+    case 'profile': return sectionProfile();
+    case 'attendance': return sectionAttendance();
+    case 'leave': return sectionLeave();
+    case 'payroll': return sectionPayroll();
+    case 'recognition': return sectionRecognition();
+    case 'admin-overview': return sectionAdminOverview();
+    case 'admin-employees': return sectionAdminEmployees();
+    case 'admin-attendance': return sectionAdminAttendance();
+    case 'admin-leave': return sectionAdminLeave();
+    case 'admin-payroll': return sectionAdminPayroll();
+    case 'admin-audit': return sectionAdminAudit();
+    default: return '';
+  }
+}
+
+/* ---------------- SIGNATURE: Orbit of the Week ---------------- */
+function statusMeta(status){
+  if(status==='Present') return { color:'var(--mint)', icon:'☀️' };
+  if(status==='Half-day') return { color:'var(--sun)', icon:'⛅' };
+  if(status==='Absent') return { color:'var(--coral)', icon:'🌧️' };
+  if(status==='Leave') return { color:'var(--violet)', icon:'🌙' };
+  return { color:'var(--line)', icon:'·' };
+}
+function orbitWeek(employeeId, small){
+  const days = []; for(let i=4;i>=0;i--) days.push(todayStr(-i));
+  const att = DATA.attendance[employeeId] || {};
+  const size = small ? 110 : 170;
+  const radius = size/2 - 20;
+  const cx = size/2, cy = size/2;
+  const n = days.length;
+  const dots = days.map((d,i)=>{
+    const angle = (Math.PI*2*i/n) - Math.PI/2;
+    const x = cx + radius*Math.cos(angle) - 17;
+    const y = cy + radius*Math.sin(angle) - 17;
+    const st = att[d];
+    const meta = statusMeta(st);
+    const dow = new Date(d+'T00:00:00').toLocaleDateString(undefined,{weekday:'short'});
+    return `<div class="orbit-dot" style="left:${x}px;top:${y}px;background:${meta.color};" title="${dow} — ${st||'No record'}">${meta.icon}</div>`;
+  }).join('');
+  return `<div class="orbit" style="width:${size}px;height:${size}px;">
+    <div class="orbit-ring"></div>
+    <div class="orbit-sun">TODAY</div>
+    ${dots}
+  </div>`;
+}
+function computeStreak(employeeId){
+  const att = DATA.attendance[employeeId] || {};
+  let streak = 0;
+  for(let i=0;i<60;i++){
+    const d = todayStr(-i);
+    const day = new Date(d+'T00:00:00').getDay();
+    if(day===0||day===6) continue;
+    if(att[d]==='Present'){ streak++; } else if(att[d]===undefined && i===0){ continue; } else { break; }
+  }
+  return streak;
+}
+
+/* ---------------- Progress rings ---------------- */
+function ringSVG(pct, color, size=88){
+  const r = size/2-8; const c = 2*Math.PI*r;
+  const offset = c - (pct/100)*c;
+  return `<svg width="${size}" height="${size}">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="var(--line)" stroke-width="8" fill="none" opacity="0.4"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="${color}" stroke-width="8" fill="none"
+      stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${offset}"/>
+  </svg>`;
+}
+
+/* ---------------- EMPLOYEE: OVERVIEW ---------------- */
+function sectionEmployeeOverview(){
+  const emp = getEmployee(session.employeeId);
+  const streak = computeStreak(emp.id);
+  const bal = DATA.leaveBalances[emp.id];
+  const usedPaid = leavesUsed(emp.id,'Paid');
+  const usedSick = leavesUsed(emp.id,'Sick');
+  const remPaid = bal.Paid-usedPaid, remSick = bal.Sick-usedSick;
+  const myLeaves = DATA.leaveRequests.filter(l=>l.employeeId===emp.id).slice(-3).reverse();
+  const badges = [];
+  if(streak>=3) badges.push({icon:'🔥',lbl:streak+'-day streak'});
+  if(streak>=10) badges.push({icon:'🏆',lbl:'Consistency pro'});
+  if(usedPaid===0) badges.push({icon:'🌱',lbl:'Fresh leave bank'});
+  badges.push({icon:'🤝',lbl:'Team player'});
+  const hour = new Date().getHours();
+  const greet = hour<12?'Good morning':hour<17?'Good afternoon':'Good evening';
+
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--sun) 0%, transparent 60%);">
+      <div class="blob" style="width:200px;height:200px;background:var(--cobalt-soft);top:-60px;right:-60px;"></div>
+      <div class="hero-eyebrow">${fmtDate(todayStr())}</div>
+      <h2>${greet}, ${emp.name.split(' ')[0]} ☀️</h2>
+      <div class="sub">${emp.jobTitle} · ${emp.dept} — here's your week at a glance.</div>
+    </div>
+    <div class="content-pad">
+      <div class="grid grid-2">
+        <div class="card slab">
+          <span class="divider c-sun">Your orbit</span>
+          <div class="card-sub">Each dot is a workday this week — hover to see status</div>
+          <div class="orbit-wrap">
+            ${orbitWeek(emp.id)}
+            <div class="orbit-legend">
+              <div class="lg-row"><div class="lg-swatch" style="background:var(--mint);"></div>Present</div>
+              <div class="lg-row"><div class="lg-swatch" style="background:var(--sun);"></div>Half-day</div>
+              <div class="lg-row"><div class="lg-swatch" style="background:var(--coral);"></div>Absent</div>
+              <div class="lg-row"><div class="lg-swatch" style="background:var(--violet);"></div>On leave</div>
+            </div>
+          </div>
+          <div class="btn-row" style="margin-top:16px;">${checkInOutButton(emp.id)}</div>
+        </div>
+        <div class="card slab">
+          <span class="divider c-mint">Leave left</span>
+          <div class="card-sub">Your remaining balance by type</div>
+          <div class="ring-row">
+            <div class="ring-item">${ringSVG((remPaid/bal.Paid)*100, 'var(--cobalt)')}<div class="ring-num">${remPaid}</div><div class="ring-lbl">Paid days</div></div>
+            <div class="ring-item">${ringSVG((remSick/bal.Sick)*100, 'var(--coral)')}<div class="ring-num">${remSick}</div><div class="ring-lbl">Sick days</div></div>
+          </div>
+          <div style="font-size:11.5px;color:var(--ink-faint);margin-top:8px;">Unpaid leave is unlimited, subject to approval.</div>
+          <button class="btn btn-accent" style="margin-top:14px;" onclick="openLeaveModal()">+ Apply for leave</button>
+        </div>
+      </div>
+      <div class="grid grid-2" style="margin-top:20px;">
+        <div class="card slab">
+          <span class="divider c-violet">Recent requests</span>
+          ${myLeaves.length ? myLeaves.map(l=>`
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1.5px solid var(--line);">
+              <div><div style="font-size:13px;font-weight:700;">${l.type} · ${fmtDate(l.start)}${l.start!==l.end?' – '+fmtDate(l.end):''}</div><div style="font-size:12px;color:var(--ink-soft);">${l.remarks||'—'}</div></div>
+              <span class="pill pill-${l.status.toLowerCase()}">${l.status}</span>
+            </div>`).join('') : '<div class="empty-state">No leave requests yet.</div>'}
+        </div>
+        <div class="card slab">
+          <span class="divider c-sun">Achievements</span>
+          <div class="badge-row">${badges.map(b=>`<div class="badge"><div class="icon">${b.icon}</div><div class="lbl">${b.lbl}</div></div>`).join('')}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function checkInOutButton(empId){
+  const today = todayStr();
+  const status = DATA.attendance[empId][today];
+  if(!status) return `<button class="btn btn-mint" onclick="checkIn('${empId}', event)">☀️ Check in</button><span style="font-size:12px;color:var(--ink-faint);align-self:center;">Not checked in today</span>`;
+  if(status==='Present' && !DATA.attendance[empId][today+'_out']) return `<button class="btn btn-ghost" disabled>✓ Checked in</button><button class="btn btn-sun" onclick="checkOut('${empId}')">Check out</button>`;
+  return `<span class="pill pill-present">Present today</span>`;
+}
+function checkIn(empId, evt){
+  DATA.attendance[empId][todayStr()] = 'Present';
+  saveData();
+  showToast('Checked in — nice start! 🎉');
+  if(evt && evt.clientX) confettiBurst(evt.clientX, evt.clientY);
+  render();
+}
+function checkOut(empId){ DATA.attendance[empId][todayStr()+'_out']=true; saveData(); showToast('Checked out. Have a good evening! 🌙'); render(); }
+
+function leavesUsed(empId, type){
+  return DATA.leaveRequests.filter(l=>l.employeeId===empId && l.type===type && l.status==='Approved').reduce((sum,l)=> sum + daysBetween(l.start,l.end), 0);
+}
+function daysBetween(a,b){ return Math.round((new Date(b) - new Date(a))/(1000*60*60*24)) + 1; }
+
+/* ---------------- EMPLOYEE: PROFILE ---------------- */
+function sectionProfile(){
+  const emp = getEmployee(session.employeeId);
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--violet-soft) 0%, transparent 60%);">
+      <div class="hero-eyebrow">About you</div><h2>Profile</h2><div class="sub">Your personal and job details</div>
+    </div>
+    <div class="content-pad">
+      <div class="grid grid-2">
+        <div class="card slab">
+          <span class="divider c-violet">Personal</span>
+          <table>
+            <tr><td style="color:var(--ink-soft);width:120px;">Full name</td><td><b>${emp.name}</b></td></tr>
+            <tr><td style="color:var(--ink-soft);">Email</td><td>${emp.email}</td></tr>
+            <tr><td style="color:var(--ink-soft);">Phone</td><td>${emp.phone}</td></tr>
+            <tr><td style="color:var(--ink-soft);">Address</td><td>${emp.address}</td></tr>
+          </table>
+          <button class="btn btn-ghost" style="margin-top:16px;" onclick="openEditProfile()">Edit contact details</button>
+        </div>
+        <div class="card slab">
+          <span class="divider c-mint">Job</span>
+          <table>
+            <tr><td style="color:var(--ink-soft);width:120px;">Title</td><td><b>${emp.jobTitle}</b></td></tr>
+            <tr><td style="color:var(--ink-soft);">Department</td><td>${emp.dept}</td></tr>
+            <tr><td style="color:var(--ink-soft);">Employee ID</td><td class="mono">${emp.id}</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+function openEditProfile(){
+  const emp = getEmployee(session.employeeId);
+  document.getElementById('modal-body').innerHTML = `
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h3>Edit contact details</h3>
+    <div class="field"><label>Phone</label><input class="inline" style="width:100%;" id="edit-phone" value="${emp.phone}"></div>
+    <div class="field"><label>Address</label><input class="inline" style="width:100%;" id="edit-address" value="${emp.address}"></div>
+    <button class="btn btn-accent" style="width:100%;" onclick="saveProfile()">Save changes</button>
+  `;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function saveProfile(){
+  const emp = getEmployee(session.employeeId);
+  emp.phone = document.getElementById('edit-phone').value;
+  emp.address = document.getElementById('edit-address').value;
+  saveData(); closeModal(); showToast('Profile updated ✨'); render();
+}
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); }
+
+/* ---------------- EMPLOYEE: ATTENDANCE ---------------- */
+function sectionAttendance(){
+  const emp = getEmployee(session.employeeId);
+  const att = DATA.attendance[emp.id];
+  const rows = Object.keys(att).sort().reverse().slice(0,14).filter(k=>!k.includes('_out'));
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--mint-soft) 0%, transparent 60%);">
+      <div class="hero-eyebrow">Where you've been</div><h2>Attendance</h2><div class="sub">Your check-in history</div>
+    </div>
+    <div class="content-pad">
+      <div class="btn-row" style="margin-bottom:18px;">${checkInOutButton(emp.id)}</div>
+      <div class="card slab">
+        <span class="divider c-mint">Last 14 working days</span>
+        <table>
+          <tr><th>Date</th><th>Status</th><th>Checked out</th></tr>
+          ${rows.map(d=>`<tr><td>${fmtDate(d)}</td><td><span class="pill pill-${att[d].toLowerCase().replace('-','')}">${att[d]}</span></td><td>${att[d+'_out']?'Yes':'—'}</td></tr>`).join('')}
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------------- EMPLOYEE: LEAVE ---------------- */
+function sectionLeave(){
+  const emp = getEmployee(session.employeeId);
+  const myLeaves = DATA.leaveRequests.filter(l=>l.employeeId===emp.id).slice().reverse();
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--sun) 0%, transparent 60%);">
+      <div class="hero-eyebrow">Time off</div><h2>Leave & time-off 🌴</h2><div class="sub">Apply for leave and track approvals</div>
+    </div>
+    <div class="content-pad">
+      <button class="btn btn-accent" style="margin-bottom:18px;" onclick="openLeaveModal()">+ Apply for leave</button>
+      <div class="card slab">
+        <span class="divider c-sun">Your requests</span>
+        ${myLeaves.length? `<table>
+          <tr><th>Type</th><th>Dates</th><th>Remarks</th><th>Status</th><th>HR comment</th></tr>
+          ${myLeaves.map(l=>`<tr>
+            <td>${l.type}</td><td>${fmtDate(l.start)}${l.start!==l.end?' – '+fmtDate(l.end):''}</td>
+            <td>${l.remarks||'—'}</td><td><span class="pill pill-${l.status.toLowerCase()}">${l.status}</span></td><td>${l.comment||'—'}</td>
+          </tr>`).join('')}
+        </table>` : '<div class="empty-state">No leave requests yet. Apply above.</div>'}
+      </div>
+    </div>
+  `;
+}
+function openLeaveModal(){ leaveDraft={type:'Paid',start:null,end:null,remarks:''}; calMonthOffset=0; renderLeaveModal(); document.getElementById('modal-overlay').classList.add('open'); }
+function renderLeaveModal(){
+  document.getElementById('modal-body').innerHTML = `
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h3>Apply for leave</h3>
+    <div class="field"><label>Leave type</label>
+      <select class="inline" style="width:100%;" onchange="leaveDraft.type=this.value">
+        <option ${leaveDraft.type==='Paid'?'selected':''}>Paid</option>
+        <option ${leaveDraft.type==='Sick'?'selected':''}>Sick</option>
+        <option ${leaveDraft.type==='Unpaid'?'selected':''}>Unpaid</option>
+      </select>
+    </div>
+    <div class="field"><label>Select date range on calendar</label>
+      <div id="cal-container">${renderCalendar()}</div>
+      <div style="font-size:12px;color:var(--ink-soft);margin-top:6px;">${leaveRangeLabel()}</div>
+    </div>
+    <div class="field"><label>Remarks</label><textarea id="leave-remarks" oninput="leaveDraft.remarks=this.value">${leaveDraft.remarks}</textarea></div>
+    <button class="btn btn-accent" style="width:100%;" onclick="submitLeave()">Submit request</button>
+  `;
+}
+function leaveRangeLabel(){
+  if(!leaveDraft.start) return 'Tap a start date, then an end date.';
+  if(!leaveDraft.end || leaveDraft.end===leaveDraft.start) return fmtDate(leaveDraft.start) + ' (1 day)';
+  return fmtDate(leaveDraft.start) + ' – ' + fmtDate(leaveDraft.end) + ' (' + daysBetween(leaveDraft.start,leaveDraft.end) + ' days)';
+}
+function renderCalendar(){
+  const base = new Date(); base.setDate(1); base.setMonth(base.getMonth()+calMonthOffset);
+  const year=base.getFullYear(), month=base.getMonth();
+  const firstDow = new Date(year,month,1).getDay();
+  const daysInMonth = new Date(year,month+1,0).getDate();
+  const monthLabel = base.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  let cells='';
+  for(let i=0;i<firstDow;i++) cells += `<div class="cal-day muted"></div>`;
+  for(let d=1; d<=daysInMonth; d++){
+    const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    let cls='cal-day';
+    if(leaveDraft.start && dateStr===leaveDraft.start) cls+=' range-end';
+    if(leaveDraft.end && dateStr===leaveDraft.end) cls+=' range-end';
+    if(leaveDraft.start && leaveDraft.end && dateStr>leaveDraft.start && dateStr<leaveDraft.end) cls+=' in-range';
+    cells += `<div class="${cls}" onclick="pickDate('${dateStr}')">${d}</div>`;
+  }
+  return `<div class="cal">
+    <div class="cal-head">
+      <button class="btn btn-ghost" style="padding:5px 11px;" onclick="calMonthOffset--;renderLeaveModal()">‹</button>
+      <strong style="font-size:13px;">${monthLabel}</strong>
+      <button class="btn btn-ghost" style="padding:5px 11px;" onclick="calMonthOffset++;renderLeaveModal()">›</button>
+    </div>
+    <div class="cal-grid">${['S','M','T','W','T','F','S'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>
+  </div>`;
+}
+function pickDate(dateStr){
+  if(!leaveDraft.start || (leaveDraft.start && leaveDraft.end)){ leaveDraft.start=dateStr; leaveDraft.end=null; }
+  else if(dateStr < leaveDraft.start){ leaveDraft.end=leaveDraft.start; leaveDraft.start=dateStr; }
+  else { leaveDraft.end=dateStr; }
+  renderLeaveModal();
+}
+function submitLeave(){
+  if(!leaveDraft.start){ showToast('Pick a date first.'); return; }
+  DATA.leaveRequests.push({ id:uid('lv'), employeeId:session.employeeId, type:leaveDraft.type, start:leaveDraft.start, end:leaveDraft.end||leaveDraft.start, remarks:leaveDraft.remarks, status:'Pending', comment:'' });
+  saveData(); closeModal(); showToast('Leave request submitted 🌴'); goTo('leave');
+}
+
+/* ---------------- EMPLOYEE: PAYROLL ---------------- */
+function donutSVG(basic,hra,allow){
+  const total = basic+hra+allow;
+  const segs = [{v:basic,c:'#3B5BFF'},{v:hra,c:'#FFC93C'},{v:allow,c:'#8C6FEA'}];
+  let acc=0;
+  const stops = segs.map(s=>{ const start=acc/total*100; acc+=s.v; const end=acc/total*100; return `${s.c} ${start}% ${end}%`; }).join(', ');
+  return `background:conic-gradient(${stops});`;
+}
+function sectionPayroll(){
+  const emp = getEmployee(session.employeeId);
+  const s = emp.salary; const gross=s.basic+s.hra+s.allowances; const net=gross-s.deductions;
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--cobalt-soft) 0%, transparent 60%);">
+      <div class="hero-eyebrow">Money talk</div><h2>Payroll 💰</h2><div class="sub">Read-only — contact HR for changes</div>
+    </div>
+    <div class="content-pad">
+      <div class="card slab">
+        <span class="divider c-violet">This cycle's breakdown</span>
+        <div class="donut-wrap">
+          <div class="donut" style="${donutSVG(s.basic,s.hra,s.allowances)}"></div>
+          <div class="legend">
+            <div class="legend-row"><div class="legend-dot" style="background:#3B5BFF;"></div>Basic — ${fmtMoney(s.basic)}</div>
+            <div class="legend-row"><div class="legend-dot" style="background:#FFC93C;"></div>HRA — ${fmtMoney(s.hra)}</div>
+            <div class="legend-row"><div class="legend-dot" style="background:#8C6FEA;"></div>Allowances — ${fmtMoney(s.allowances)}</div>
+            <div class="legend-row" style="margin-top:10px;border-top:1.5px solid var(--line);padding-top:10px;"><b>Gross</b>&nbsp;${fmtMoney(gross)}</div>
+            <div class="legend-row"><span style="color:var(--coral);">Deductions</span>&nbsp;−${fmtMoney(s.deductions)}</div>
+            <div class="legend-row"><b>Net pay</b>&nbsp;<b style="color:var(--mint);">${fmtMoney(net)}</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------------- EMPLOYEE: RECOGNITION (sticky-note wall) ---------------- */
+function sectionRecognition(){
+  const emp = getEmployee(session.employeeId);
+  const feed = DATA.recognitions.slice().reverse();
+  const others = DATA.employees.filter(e=>e.id!==emp.id);
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--sun) 0%, transparent 60%);">
+      <div class="hero-eyebrow">Good vibes</div><h2>The Wall 📌</h2><div class="sub">Celebrate a colleague's work</div>
+    </div>
+    <div class="content-pad">
+      <div class="card slab" style="margin-bottom:20px;">
+        <span class="divider c-mint">Give kudos</span>
+        <div class="field"><label>To</label><select class="inline" style="width:100%;" id="kudos-to">${others.map(o=>`<option value="${o.name}">${o.name}</option>`).join('')}</select></div>
+        <div class="field"><label>Message</label><textarea id="kudos-msg" placeholder="What did they do well?"></textarea></div>
+        <button class="btn btn-accent" onclick="giveKudos(event)">Post to wall</button>
+      </div>
+      <div class="note-board">
+        ${feed.length ? feed.map(k=>`<div class="note"><b>${k.from} → ${k.to}</b>${k.message}<div class="note-date">${fmtDate(k.date)}</div></div>`).join('') : '<div class="empty-state">No kudos yet — be the first!</div>'}
+      </div>
+    </div>
+  `;
+}
+function giveKudos(evt){
+  const to = document.getElementById('kudos-to').value;
+  const msg = document.getElementById('kudos-msg').value.trim();
+  if(!msg){ showToast('Write a short message first.'); return; }
+  const emp = getEmployee(session.employeeId);
+  DATA.recognitions.push({ id:uid('kd'), from:emp.name, to, message:msg, date:todayStr() });
+  saveData(); showToast('Posted to the wall! 🎉');
+  if(evt && evt.clientX) confettiBurst(evt.clientX, evt.clientY);
+  goTo('recognition');
+}
+
+/* ================= ADMIN ================= */
+function sectionAdminOverview(){
+  const pending = DATA.leaveRequests.filter(l=>l.status==='Pending').length;
+  const presentToday = DATA.employees.filter(e=> DATA.attendance[e.id][todayStr()]==='Present').length;
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--sun) 0%, transparent 60%);">
+      <div class="hero-eyebrow">${fmtDate(todayStr())}</div><h2>HR overview 🌤️</h2><div class="sub">Team pulse at a glance</div>
+    </div>
+    <div class="content-pad">
+      <div class="grid grid-3">
+        <div class="card slab"><h3 style="font-size:30px;">${DATA.employees.length}</h3><div class="card-sub">Total employees</div></div>
+        <div class="card slab"><h3 style="font-size:30px;">${presentToday}/${DATA.employees.length}</h3><div class="card-sub">Present today</div></div>
+        <div class="card slab"><h3 style="font-size:30px;">${pending}</h3><div class="card-sub">Pending approvals</div></div>
+      </div>
+      <div class="card slab" style="margin-top:20px;">
+        <span class="divider c-violet">Team orbits</span>
+        <div class="garden">
+          ${DATA.employees.map(e=>`<div class="garden-tile">
+            <div class="garden-avatar" style="background:${e.color};">${initials(e.name)}</div>
+            <div class="garden-name">${e.name}</div>
+            <div class="garden-status">${orbitWeek(e.id, true)}</div>
+          </div>`).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+function sectionAdminEmployees(){
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--mint-soft) 0%, transparent 60%);">
+      <div class="hero-eyebrow">Directory</div><h2>Employees 👥</h2><div class="sub">Full team roster</div>
+    </div>
+    <div class="content-pad">
+      <div class="card slab">
+        <table>
+          <tr><th>Name</th><th>Title</th><th>Department</th><th>Email</th><th>Phone</th></tr>
+          ${DATA.employees.map(e=>`<tr><td><b>${e.name}</b></td><td>${e.jobTitle}</td><td>${e.dept}</td><td>${e.email}</td><td>${e.phone}</td></tr>`).join('')}
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function sectionAdminEmployees(){
+
+    return `
+    <div class="hero-band">
+        <h2>Employees 👥</h2>
+    </div>
+
+    <div class="content-pad">
+
+        <div class="card slab">
+
+            <table>
+
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Department</th>
+                    <th>Designation</th>
+                    <th>Phone</th>
+                </tr>
+
+                ${DATA.employees.map(emp=>`
+                    <tr>
+                        <td>${emp.name}</td>
+                        <td>${emp.email}</td>
+                        <td>${emp.dept}</td>
+                        <td>${emp.jobTitle}</td>
+                        <td>${emp.phone}</td>
+                    </tr>
+                `).join("")}
+
+            </table>
+
+        </div>
+
+    </div>
+    `;
+}
+function setAttendance(empId, status){
+  if(!status) return;
+  DATA.attendance[empId][todayStr()] = status;
+  logAudit(`Marked ${getEmployee(empId).name} as ${status} for today`);
+  saveData(); showToast('Attendance updated.'); render();
+}
+function sectionAdminLeave(){
+  const pending = DATA.leaveRequests.filter(l=>l.status==='Pending');
+  const history = DATA.leaveRequests.filter(l=>l.status!=='Pending').slice().reverse().slice(0,8);
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--sun) 0%, transparent 60%);">
+      <div class="hero-eyebrow">${pending.length} awaiting review</div><h2>Leave approvals 🌴</h2><div class="sub">Approve or reject requests</div>
+    </div>
+    <div class="content-pad">
+      <div class="card slab">
+        <span class="divider c-sun">Pending</span>
+        ${pending.length ? pending.map(l=>{
+          const e = getEmployee(l.employeeId);
+          return `<div style="padding:14px 0;border-bottom:1.5px solid var(--line);">
+            <div style="display:flex;justify-content:space-between;">
+              <div><b>${e.name}</b> · ${l.type} · ${fmtDate(l.start)}${l.start!==l.end?' – '+fmtDate(l.end):''}</div>
+              <span class="pill pill-pending">Pending</span>
+            </div>
+            <div style="font-size:13px;color:var(--ink-soft);margin:5px 0 9px;">${l.remarks||'No remarks'}</div>
+            <input class="inline" style="width:60%;" placeholder="Add a comment (optional)" id="cmt-${l.id}">
+            <div class="btn-row" style="margin-top:9px;">
+              <button class="btn btn-mint" onclick="decideLeave('${l.id}','Approved')">Approve</button>
+              <button class="btn btn-red" onclick="decideLeave('${l.id}','Rejected')">Reject</button>
+            </div>
+          </div>`;
+        }).join('') : '<div class="empty-state">No pending requests. All caught up! 🎉</div>'}
+      </div>
+      <div class="card slab" style="margin-top:20px;">
+        <span class="divider c-mint">Recent decisions</span>
+        ${history.map(l=>`<div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1.5px solid var(--line);font-size:13px;">
+          <span>${getEmployee(l.employeeId).name} · ${l.type} · ${fmtDate(l.start)}</span><span class="pill pill-${l.status.toLowerCase()}">${l.status}</span>
+        </div>`).join('')}
+      </div>
+    </div>
+  `;
+}
+function decideLeave(id, decision){
+  const l = DATA.leaveRequests.find(x=>x.id===id);
+  const cmt = document.getElementById('cmt-'+id);
+  l.status = decision; l.comment = cmt ? cmt.value : '';
+  logAudit(`${decision} leave for ${getEmployee(l.employeeId).name} (${l.type}, ${daysBetween(l.start,l.end)} day(s))`);
+  saveData(); showToast('Leave ' + decision.toLowerCase() + '.'); goTo('admin-leave');
+}
+function sectionAdminPayroll(){
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--violet-soft) 0%, transparent 60%);">
+      <div class="hero-eyebrow">Structure control</div><h2>Payroll control 💰</h2><div class="sub">Update salary components</div>
+    </div>
+    <div class="content-pad">
+      <div class="card slab">
+        <table>
+          <tr><th>Employee</th><th>Basic</th><th>HRA</th><th>Allow.</th><th>Deduct.</th><th>Net</th><th></th></tr>
+          ${DATA.employees.map(e=>{
+            const s=e.salary; const net=s.basic+s.hra+s.allowances-s.deductions;
+            return `<tr>
+              <td>${e.name}</td>
+              <td><input class="inline" style="width:78px;" type="number" id="b-${e.id}" value="${s.basic}"></td>
+              <td><input class="inline" style="width:78px;" type="number" id="h-${e.id}" value="${s.hra}"></td>
+              <td><input class="inline" style="width:78px;" type="number" id="a-${e.id}" value="${s.allowances}"></td>
+              <td><input class="inline" style="width:78px;" type="number" id="d-${e.id}" value="${s.deductions}"></td>
+              <td class="mono">${fmtMoney(net)}</td>
+              <td><button class="btn btn-ghost" onclick="savePayroll('${e.id}')">Save</button></td>
+            </tr>`;
+          }).join('')}
+        </table>
+      </div>
+    </div>
+  `;
+}
+function savePayroll(empId){
+  const e = getEmployee(empId);
+  e.salary.basic = Number(document.getElementById('b-'+empId).value)||0;
+  e.salary.hra = Number(document.getElementById('h-'+empId).value)||0;
+  e.salary.allowances = Number(document.getElementById('a-'+empId).value)||0;
+  e.salary.deductions = Number(document.getElementById('d-'+empId).value)||0;
+  logAudit(`Updated salary structure for ${e.name}`);
+  saveData(); showToast('Payroll updated for ' + e.name + '.'); render();
+}
+function sectionAdminAudit(){
+  const log = DATA.auditLog.slice().reverse();
+  return `
+    <div class="hero-band" style="background:linear-gradient(135deg, var(--paper) 0%, transparent 60%);">
+      <div class="hero-eyebrow">Full history</div><h2>Audit trail 🗂️</h2><div class="sub">Every sensitive change, timestamped</div>
+    </div>
+    <div class="content-pad">
+      <div class="card slab">
+        <table>
+          <tr><th>When</th><th>Actor</th><th>Action</th></tr>
+          ${log.map(a=>`<tr><td class="mono" style="white-space:nowrap;">${new Date(a.ts).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}</td><td>${a.actor}</td><td>${a.action}</td></tr>`).join('')}
+        </table>
+      </div>
+    </div>
+  `;
+}
+function logAudit(action){ DATA.auditLog.push({ id:uid('al'), actor:DATA.admin.name, action, ts:Date.now() }); }
+
+/* ---------------- THEME ---------------- */
+function toggleTheme(){
+  const body = document.body;
+  const next = body.getAttribute('data-theme')==='dark' ? 'light' : 'dark';
+  body.setAttribute('data-theme', next);
+}
+
+/* ---------------- CHATBOT ---------------- */
+function toggleChat(){ document.getElementById('chatbot-panel').classList.toggle('open'); }
+function seedChat(){ chatHistory=[{role:'bot', text:"Hi, I'm Sol! Ask me about your leave balance, attendance, or payroll."}]; renderChat(); }
+function renderChat(){
+  document.getElementById('chat-body').innerHTML = chatHistory.map(m=>`<div class="chat-msg ${m.role}">${m.text}</div>`).join('');
+  document.getElementById('chat-suggest').innerHTML = ['How many leaves do I have left?','Am I checked in today?','What is my net pay?'].map(q=>`<button class="chip-suggest" onclick="askChat('${q.replace(/'/g,"\\'")}')">${q}</button>`).join('');
+  const body = document.getElementById('chat-body'); body.scrollTop = body.scrollHeight;
+}
+function askChat(q){ document.getElementById('chat-input').value=q; sendChat(); }
+function sendChat(){
+  const input = document.getElementById('chat-input'); const q = input.value.trim(); if(!q) return;
+  chatHistory.push({role:'user', text:q}); chatHistory.push({role:'bot', text:answerChat(q)}); input.value=''; renderChat();
+}
+function answerChat(q){
+  const lower = q.toLowerCase(); const empId = session.role==='employee' ? session.employeeId : null;
+  if(!empId) return "As HR Admin, try asking me about pending approvals or today's attendance count from the Overview page.";
+  const bal = DATA.leaveBalances[empId];
+  if((lower.includes('leave') && lower.includes('left')) || lower.includes('balance')) return `You have ${bal.Paid - leavesUsed(empId,'Paid')} paid day(s) and ${bal.Sick - leavesUsed(empId,'Sick')} sick day(s) remaining.`;
+  if(lower.includes('checked in') || lower.includes('attendance')){ const st = DATA.attendance[empId][todayStr()]; return st ? `Yes, you're marked ${st} for today.` : "You haven't checked in yet today — head to the Dashboard to check in."; }
+  if(lower.includes('pay') || lower.includes('salary')){ const e=getEmployee(empId); const s=e.salary; const net=s.basic+s.hra+s.allowances-s.deductions; return `Your current net pay is ${fmtMoney(net)} per cycle. See the Payroll page for the full breakdown.`; }
+  if(lower.includes('streak')) return `Your current check-in streak is ${computeStreak(empId)} working day(s). Keep it going!`;
+  return "I can help with leave balances, attendance status, and payroll questions. Try one of the suggestions below.";
+}
+
+function openEmployeeModal(){
+
+    document
+    .getElementById("employeeModal")
+    .classList.add("open");
+
+}
+
+function closeEmployeeModal(){
+
+    document
+    .getElementById("employeeModal")
+    .classList.remove("open");
+
+}
+
+function saveEmployee(){
+
+    const employee={
+
+        id:Date.now(),
+
+        name:document.getElementById("empName").value,
+
+        email:document.getElementById("empEmail").value,
+
+        department:document.getElementById("empDepartment").value,
+
+        designation:document.getElementById("empDesignation").value,
+
+        joiningDate:document.getElementById("empJoining").value,
+
+        phone:document.getElementById("empPhone").value,
+
+        address:document.getElementById("empAddress").value
+
+    };
+
+    DATA.employees.push({
+
+    id: "E" + Date.now(),
+
+    name: employee.name,
+
+    email: employee.email,
+
+    phone: employee.phone,
+
+    address: employee.address,
+
+    dept: employee.department,
+
+    jobTitle: employee.designation,
+
+    color: "#3B5BFF",
+
+    salary:{
+        basic:0,
+        hra:0,
+        allowances:0,
+        deductions:0
+    }
+
+});
+
+saveData();
+
+alert("Employee Added Successfully");
+
+closeEmployeeModal();
+
+clearEmployeeForm();
+
+goTo("admin-employees");
+
+console.log(DATA.employees);
+}
+
+function clearEmployeeForm(){
+
+document.getElementById("empName").value="";
+document.getElementById("empEmail").value="";
+document.getElementById("empDepartment").value="";
+document.getElementById("empDesignation").value="";
+document.getElementById("empJoining").value="";
+document.getElementById("empPhone").value="";
+document.getElementById("empAddress").value="";
+
+}
+/* ---------------- INIT ---------------- */
+async function init(){
+  await loadData();
+  populateEmployeeSelect();
+  document.getElementById('loading').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+}
+init();
+</script>
+
+</body></html>
