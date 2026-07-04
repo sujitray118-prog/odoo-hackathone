@@ -434,7 +434,7 @@ function sectionEmployeeOverview(){
 
 function checkInOutButton(empId){
   const today = todayStr();
-  const status = DATA.attendance[empId][today];
+  const status = DATA.attendance[empId]?.[today];
   if(!status) return `<button class="btn btn-mint" onclick="checkIn('${empId}', event)">☀️ Check in</button><span style="font-size:12px;color:var(--ink-faint);align-self:center;">Not checked in today</span>`;
   if(status==='Present' && !DATA.attendance[empId][today+'_out']) return `<button class="btn btn-ghost" disabled>✓ Checked in</button><button class="btn btn-sun" onclick="checkOut('${empId}')">Check out</button>`;
   return `<span class="pill pill-present">Present today</span>`;
@@ -506,7 +506,7 @@ function closeModal(){ document.getElementById('modal-overlay').classList.remove
 /* ---------------- EMPLOYEE: ATTENDANCE ---------------- */
 function sectionAttendance(){
   const emp = getEmployee(session.employeeId);
-  const att = DATA.attendance[emp.id];
+  const att = DATA.attendance[emp.id] || {};
   const rows = Object.keys(att).sort().reverse().slice(0,14).filter(k=>!k.includes('_out'));
   return `
     <div class="hero-band" style="background:linear-gradient(135deg, var(--mint-soft) 0%, transparent 60%);">
@@ -680,7 +680,9 @@ function giveKudos(evt){
 /* ================= ADMIN ================= */
 function sectionAdminOverview(){
   const pending = DATA.leaveRequests.filter(l=>l.status==='Pending').length;
-  const presentToday = DATA.employees.filter(e=> DATA.attendance[e.id][todayStr()]==='Present').length;
+  const presentToday = DATA.employees.filter(
+    e => DATA.attendance[e.id]?.[todayStr()] === 'Present'
+  ).length;
   return `
     <div class="hero-band" style="background:linear-gradient(135deg, var(--sun) 0%, transparent 60%);">
       <div class="hero-eyebrow">${fmtDate(todayStr())}</div><h2>HR overview 🌤️</h2><div class="sub">Team pulse at a glance</div>
@@ -704,20 +706,64 @@ function sectionAdminOverview(){
     </div>
   `;
 }
-function sectionAdminEmployees(){
-  return `
-    <div class="hero-band" style="background:linear-gradient(135deg, var(--mint-soft) 0%, transparent 60%);">
-      <div class="hero-eyebrow">Directory</div><h2>Employees 👥</h2><div class="sub">Full team roster</div>
+
+function sectionAdminAttendance(){
+
+    return `
+    <div class="hero-band">
+        <h2>Attendance 📍</h2>
     </div>
+
     <div class="content-pad">
-      <div class="card slab">
-        <table>
-          <tr><th>Name</th><th>Title</th><th>Department</th><th>Email</th><th>Phone</th></tr>
-          ${DATA.employees.map(e=>`<tr><td><b>${e.name}</b></td><td>${e.jobTitle}</td><td>${e.dept}</td><td>${e.email}</td><td>${e.phone}</td></tr>`).join('')}
-        </table>
-      </div>
+
+        <div class="card slab">
+
+            <table>
+
+                <tr>
+                    <th>Name</th>
+                    <th>Today's Status</th>
+                    <th>Update</th>
+                </tr>
+
+                ${DATA.employees.map(emp=>`
+
+                    <tr>
+
+                        <td>${emp.name}</td>
+
+                        <td>
+                            ${
+                                DATA.attendance[emp.id]?.[todayStr()] || "Not Marked"
+                            }
+                        </td>
+
+                        <td>
+
+                            <select onchange="setAttendance('${emp.id}', this.value)">
+
+                                <option value="">Select</option>
+
+                                <option value="Present">Present</option>
+
+                                <option value="Absent">Absent</option>
+
+                                <option value="Half-day">Half-day</option>
+
+                            </select>
+
+                        </td>
+
+                    </tr>
+
+                `).join("")}
+
+            </table>
+
+        </div>
+
     </div>
-  `;
+    `;
 }
 
 function sectionAdminEmployees(){
@@ -759,10 +805,21 @@ function sectionAdminEmployees(){
     `;
 }
 function setAttendance(empId, status){
-  if(!status) return;
-  DATA.attendance[empId][todayStr()] = status;
-  logAudit(`Marked ${getEmployee(empId).name} as ${status} for today`);
-  saveData(); showToast('Attendance updated.'); render();
+
+    if(!status) return;
+
+    if(!DATA.attendance[empId]){
+        DATA.attendance[empId] = {};
+    }
+
+    DATA.attendance[empId][todayStr()] = status;
+
+    logAudit(`Marked ${getEmployee(empId).name} as ${status} for today`);
+
+    saveData();
+    showToast("Attendance updated.");
+    render();
+
 }
 function sectionAdminLeave(){
   const pending = DATA.leaveRequests.filter(l=>l.status==='Pending');
@@ -908,6 +965,13 @@ function closeEmployeeModal(){
 
 function saveEmployee(){
 
+    const email = document.getElementById("empEmail").value;
+
+    if(DATA.employees.some(emp=>emp.email===email)){
+        alert("Employee already exists.");
+        return;
+    }
+
     const employee={
 
         id:Date.now(),
@@ -928,9 +992,21 @@ function saveEmployee(){
 
     };
 
+    if(
+    !document.getElementById("empName").value ||
+    !document.getElementById("empEmail").value ||
+    !document.getElementById("empDepartment").value ||
+    !document.getElementById("empDesignation").value
+    ){
+        alert("Please fill all required fields.");
+        return;
+    }
+
+    const newId = "E" + Date.now();
+
     DATA.employees.push({
 
-    id: "E" + Date.now(),
+    id: newId,
 
     name: employee.name,
 
@@ -941,6 +1017,8 @@ function saveEmployee(){
     address: employee.address,
 
     dept: employee.department,
+
+    joiningDate: employee.joiningDate,
 
     jobTitle: employee.designation,
 
@@ -955,8 +1033,15 @@ function saveEmployee(){
 
 });
 
+DATA.attendance[newId] = {
+    [todayStr()]: "Absent"
+};
+DATA.leaveBalances[newId] = {
+    Paid:12,
+    Sick:8
+};
 saveData();
-
+populateEmployeeSelect();
 alert("Employee Added Successfully");
 
 closeEmployeeModal();
